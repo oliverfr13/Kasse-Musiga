@@ -1,0 +1,26 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "kasse",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": [
+        "server.js",
+        "--daten",
+        "data-test"
+      ],
+      "port": 8080
+    },
+    {
+      "name": "test-drucker",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": [
+        "tools/test-drucker.js",
+        "9101",
+        "9102",
+        "9103"
+      ],
+      "port": 9101
+    }
+  ]
+}

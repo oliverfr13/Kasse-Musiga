@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station</title>
+<style>
+  :root { --bg: #15161a; --panel: #212329; --panel2: #2b2e36; --line: #3a3d47; --text: #f3f3f5; --muted: #a2a6b2;
+    --accent: #f0a63a; --ok: #3cb46e; --bad: #e0524a; --warn: #e5892a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { border: 0; border-radius: 9px; background: var(--panel2); padding: 7px 12px; cursor: pointer; }
+  button:hover { filter: brightness(1.2); }
+  button:disabled { opacity: .4; cursor: default; }
+  .primary { background: var(--accent); color: #1b1300; font-weight: 700; }
+  .danger { background: var(--bad); color: #fff; }
+  .okb { background: var(--ok); color: #fff; font-weight: 700; }
+  input, select { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  header { display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: #0d0e11; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+  header h1 { font-size: 19px; margin: 0; }
+  nav { display: flex; gap: 4px; }
+  nav button { background: transparent; padding: 8px 14px; font-weight: 600; color: var(--muted); }
+  nav button.sel { background: var(--panel2); color: var(--text); }
+  .url { margin-left: auto; color: var(--muted); font-size: 14px; text-align: right; }
+  .url b { color: var(--accent); font-size: 17px; }
+  .live { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); margin-right: 6px; vertical-align: middle; }
+  .live.on { background: var(--ok); }
+  main { padding: 14px 16px 60px; }
+  .tab { display: none; } .tab.on { display: block; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--panel); border-radius: 12px; padding: 10px 14px; }
+  .kpi .l { color: var(--muted); font-size: 13px; } .kpi .v { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 17px; margin: 18px 0 8px; } h2:first-child { margin-top: 0; }
+  .muted { color: var(--muted); }
+  .alerts { display: grid; gap: 8px; margin-bottom: 14px; }
+  .alert { background: #4a1916; border: 1px solid var(--bad); border-radius: 12px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .alert b { font-size: 16px; }
+  .alert .sp { flex: 1; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr); gap: 16px; }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+  .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .tcard { background: var(--panel); border-radius: 14px; padding: 10px 12px; border-left: 6px solid var(--ok); }
+  .tcard.mid { border-left-color: var(--warn); } .tcard.old { border-left-color: var(--bad); }
+  .tcard .th { display: flex; align-items: baseline; gap: 8px; }
+  .tcard .th .t { font-size: 26px; font-weight: 800; }
+  .tcard .th .w { flex: 1; color: var(--muted); }
+  .tcard .age { font-weight: 700; }
+  .tcard .ord { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
+  .tcard .oh { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); gap: 6px; }
+  .tcard ul { margin: 4px 0 2px; padding-left: 18px; }
+  .tcard li .ex { color: var(--muted); font-size: 13px; }
+  .tcard .note { color: var(--accent); font-size: 13px; }
+  .feed { background: var(--panel); border-radius: 14px; overflow: hidden; }
+  .feed .row { display: grid; grid-template-columns: 52px 46px 1fr auto; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); align-items: center; font-variant-numeric: tabular-nums; }
+  .feed .row.storno { opacity: .45; } .feed .row.storno .tot { text-decoration: line-through; }
+  .feed .nr { font-weight: 800; }
+  .feed .sub { color: var(--muted); font-size: 13px; }
+  .feed .acts { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+  .feed .acts button { padding: 4px 8px; font-size: 13px; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 8px; font-size: 12px; margin-right: 3px; background: var(--panel2); }
+  .badge.ok { background: #1f4a2e; color: #8fe8b0; } .badge.error { background: #5a1f1c; color: #ffaaa3; } .badge.ignored { background: #3a2a2a; color: #c99; } .badge.pending { background: #5a4313; color: #ffd890; }
+  .soldout { display: flex; flex-wrap: wrap; gap: 6px; }
+  .soldout button { font-size: 13px; padding: 5px 10px; }
+  .soldout button.out { background: var(--bad); color: #fff; text-decoration: line-through; }
+  table.list { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 12px; overflow: hidden; }
+  table.list th, table.list td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  table.list th { color: var(--muted); font-weight: 600; font-size: 13px; background: #1a1b20; }
+  table.list td.num, table.list th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.list tr.sumrow td { font-weight: 800; background: #1a1b20; }
+  table.list tr.cat td { background: #1a1b20; color: var(--accent); font-weight: 700; }
+  .bar { height: 10px; background: var(--accent); border-radius: 5px; min-width: 2px; }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .settings section { background: var(--panel); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  .settings h3 { margin: 0 0 10px; font-size: 17px; }
+  .settings .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 16px; }
+  .settings label.f { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
+  .settings label.f input { color: var(--text); font-size: 15px; }
+  .settings table { width: 100%; border-collapse: collapse; }
+  .settings td, .settings th { padding: 4px 4px; text-align: left; font-size: 14px; }
+  .settings th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .settings td input[type=text], .settings td input:not([type]) { width: 100%; }
+  .settings .cats label { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; white-space: nowrap; font-size: 13px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .warnbox { background: #4a3413; border: 1px solid var(--warn); border-radius: 10px; padding: 8px 12px; margin-top: 10px; }
+  .savebar { position: sticky; bottom: 0; background: #0d0e11ee; border-top: 1px solid var(--line); padding: 10px 16px; display: none; gap: 10px; align-items: center; margin: 0 -16px; }
+  .savebar.on { display: flex; }
+  .modal { position: fixed; inset: 0; background: #000b; display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal.on { display: flex; }
+  .modal .box { background: var(--panel); border-radius: 16px; padding: 20px; width: 92%; max-width: 440px; }
+  .modal h3 { margin: 0 0 8px; } .modal p { color: var(--muted); white-space: pre-line; }
+  .modal .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000e; padding: 10px 18px; border-radius: 10px; display: none; z-index: 60; }
+  .toast.on { display: block; }
+  .empty { color: var(--muted); padding: 20px; text-align: center; background: var(--panel); border-radius: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Station</h1>
+  <nav id="nav">
+    <button data-t="live" class="sel">Live</button>
+    <button data-t="abrechnung">Abrechnung</button>
+    <button data-t="statistik">Statistik</button>
+    <button data-t="einstellungen">Einstellungen</button>
+  </nav>
+  <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sound" checked> Ton</label>
+  <div class="url"><span class="live" id="liveDot"></span>Handys öffnen: <b id="phoneUrl">…</b></div>
+</header>
+
+<main>
+  <!-- LIVE -->
+  <div class="tab on" id="tab-live">
+    <div class="alerts" id="alerts"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="cols">
+      <div>
+        <h2>Offene Tische <span class="muted" id="openInfo"></span></h2>
+        <div class="tables" id="tables"></div>
+      </div>
+      <div>
+        <h2>Ausverkauft schalten</h2>
+        <div class="soldout" id="soldout"></div>
+        <h2>Letzte Bestellungen</h2>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABRECHNUNG -->
+  <div class="tab" id="tab-abrechnung">
+    <h2>Abrechnung pro Bedienung</h2>
+    <p class="muted">So viel Geld muss jede Bedienung abgeben (ohne ihr Wechselgeld). Stornierte Bestellungen zählen nicht.</p>
+    <table class="list" id="waiterTable"></table>
+    <div class="btnrow"><button id="csvWaiters">CSV: Abrechnung</button></div>
+  </div>
+
+  <!-- STATISTIK -->
+  <div class="tab" id="tab-statistik">
+    <div class="kpis" id="kpis2"></div>
+    <h2>Produkte</h2>
+    <table class="list" id="prodTable"></table>
+    <h2>Bestellungen pro Stunde</h2>
+    <table class="list" id="hourTable"></table>
+    <div class="btnrow">
+      <button id="csvOrders">CSV: alle Bestellungen (eine Zeile pro Artikel)</button>
+      <button id="csvProducts">CSV: Produkte</button>
+      <button id="csvWaiters2">CSV: Abrechnung</button>
+    </div>
+  </div>
+
+  <!-- EINSTELLUNGEN -->
+  <div class="tab settings" id="tab-einstellungen">
+    <section>
+      <h3>Allgemein</h3>
+      <div class="grid2">
+        <label class="f">Name des Festes (Kopf der Belege)<input data-k="eventName"></label>
+        <label class="f">Anzahl Tische (Tischnummern 1 bis …)<input data-k="tables" type="number" min="1" max="999"></label>
+        <label class="f">Fußzeile auf dem Beleg der Bedienung<input data-k="receiptFooter"></label>
+        <label class="f">WLAN-Name (steht auf dem QR-Bon)<input data-k="wifiName"></label>
+        <label class="f">Adresse für Handys (leer = automatisch)<input data-k="publicUrl" placeholder="z. B. http://192.168.1.10:8080/"></label>
+        <label class="f">PIN für diese Station (leer = keine)<input data-k="stationPin" maxlength="12"></label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--text)"><input type="checkbox" data-k="beep"> Drucker piepst bei neuem Bon (falls er einen Summer hat)</label>
+      </div>
+    </section>
+
+    <section>
+      <h3>Drucker für Grill, Bar usw.</h3>
+      <table id="printerEdit"></table>
+      <div class="btnrow"><button id="addPrinter">+ Drucker</button></div>
+      <p class="hint">Jeder Drucker bekommt nur die Artikel der angehakten Kategorien, nach Kategorie gruppiert, mit „Tisch · Bedienung“ groß oben. Port ist fast immer 9100. Eine Kategorie kann auch an zwei Drucker gehen.</p>
+      <div id="routeWarn"></div>
+    </section>
+
+    <section>
+      <h3>Bedienungen</h3>
+      <table id="waiterEdit"></table>
+      <div class="btnrow"><button id="addWaiter">+ Bedienung</button></div>
+      <p class="hint">Hat eine Bedienung einen mobilen WLAN-Drucker, dessen IP eintragen: Er druckt zu jeder ihrer Bestellungen einen Beleg mit allen Preisen, Summe und Rückgeld. Leer = kein Beleg.</p>
+    </section>
+
+    <section>
+      <h3>Produkte</h3>
+      <table id="productEdit"></table>
+      <div class="btnrow"><button id="addProduct">+ Produkt</button></div>
+      <p class="hint">Extras durch Strichpunkt trennen, Aufpreis mit Doppelpunkt: <code>+ Käse:1; ohne Zwiebeln</code>. Reihenfolge in der Kategorie mit ↑ ↓.</p>
+    </section>
+
+    <section>
+      <h3>QR-Code &amp; Testbon</h3>
+      <div class="btnrow"><select id="qrPrinter"></select><button id="qrPrint">QR-Code für die Handys drucken</button></div>
+      <p class="hint">Den Zettel am Grill/an der Bar aufhängen: Die Bedienungen verbinden sich mit dem Fest-WLAN und scannen den Code.</p>
+    </section>
+
+    <section>
+      <h3>Daten</h3>
+      <div class="btnrow"><button class="danger" id="archiveBtn">Neuer Festtag: Bestellungen archivieren und bei Nr. 1 beginnen</button></div>
+      <p class="hint">Vorher die CSV-Dateien exportieren. Das Archiv liegt zusätzlich im Ordner <code>data/archiv</code>.</p>
+    </section>
+
+    <div class="savebar" id="savebar"><b>Ungespeicherte Änderungen</b><span style="flex:1"></span><button id="discardBtn">Verwerfen</button><button class="primary" id="saveBtn">Speichern</button></div>
+  </div>
+</main>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const euro = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' €';
+const num = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+const hm = ts => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+let toastT;
+function toast(m, ms = 2500) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); }
+
+let pin = sessionStorage.getItem('mlv-pin') || '';
+let S = null;           // Zustand vom Server
+let draft = null;       // Einstellungen in Bearbeitung
+let dirty = false;
+let knownNrs = null;
+let knownErrors = new Set();
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', 'x-pin': pin } });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { await askPin(); return api(path, opts); }
+  if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status);
+  return data;
+}
+function askPin() {
+  return new Promise(resolve => {
+    $('modalBox').innerHTML = `<h3>PIN der Station</h3><input id="pinIn" type="password" inputmode="numeric" style="width:100%;font-size:22px"><div class="row"><button class="primary" id="pinOk">OK</button></div>`;
+    $('modal').classList.add('on'); $('pinIn').focus();
+    const ok = () => { pin = $('pinIn').value; sessionStorage.setItem('mlv-pin', pin); $('modal').classList.remove('on'); resolve(); };
+    $('pinOk').onclick = ok; $('pinIn').onkeydown = e => { if (e.key === 'Enter') ok(); };
+  });
+}
+function confirmBox(title, text, okLabel, danger) {
+  return new Promise(resolve => {
+    $('modalBox').innerHTML = `<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button id="cNo">Abbrechen</button><button id="cYes" class="${danger ? 'danger' : 'primary'}">${esc(okLabel)}</button></div>`;
+    $('modal').classList.add('on');
+    $('cNo').onclick = () => { $('modal').classList.remove('on'); resolve(false); };
+    $('cYes').onclick = () => { $('modal').classList.remove('on'); resolve(true); };
+  });
+}
+
+// ---------- Ton ----------
+let actx;
+function beep(freq = 880, dur = 0.12, times = 1) {
+  if (!$('sound').checked) return;
+  try {
+    actx = actx || new AudioContext();
+    for (let i = 0; i < times; i++) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
+      const t = actx.currentTime + i * (dur + 0.08);
+      g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.start(t); o.stop(t + dur);
+    }
+  } catch {}
+}
+document.addEventListener('click', () => { try { actx = actx || new AudioContext(); actx.resume(); } catch {} }, { once: true });
+
+// ---------- Laden & Live ----------
+async function load() {
+  S = await api('/api/station/state');
+  if (!dirty) draft = JSON.parse(JSON.stringify(S.config));
+  // Neue Bestellungen / neue Druckfehler melden
+  const nrs = new Set(S.orders.map(o => o.nr));
+  if (knownNrs && [...nrs].some(n => !knownNrs.has(n))) beep(880, 0.1, 2);
+  knownNrs = nrs;
+  const errs = new Set(); S.orders.forEach(o => Object.entries(o.prints || {}).forEach(([k, p]) => { if (p.state === 'error') errs.add(o.nr + k); }));
+  if ([...errs].some(e => !knownErrors.has(e))) beep(300, 0.35, 3);
+  knownErrors = errs;
+  render();
+}
+let es, loadTimer;
+function connect() {
+  es = new EventSource('/api/events' + (pin ? '?pin=' + encodeURIComponent(pin) : ''));
+  es.onopen = () => $('liveDot').classList.add('on');
+  es.onmessage = () => { clearTimeout(loadTimer); loadTimer = setTimeout(() => load().catch(console.error), 120); };
+  es.onerror = () => $('liveDot').classList.remove('on');
+}
+setInterval(() => { if (S) renderLive(); }, 30000); // Wartezeiten aktualisieren
+
+// ---------- Darstellung ----------
+let tab = 'live';
+$('nav').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  tab = b.dataset.t;
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('sel', x === b));
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.id === 'tab-' + tab));
+  render();
+};
+function render() {
+  if (!S) return;
+  $('title').textContent = S.config.eventName + ' – Station';
+  document.title = S.config.eventName + ' – Station';
+  $('phoneUrl').textContent = S.phoneUrl.replace(/\/$/, '');
+  $('phoneUrl').title = S.lanUrls.map(u => `${u.name}: ${u.url}`).join('\n');
+  renderLive();
+  if (tab === 'abrechnung') renderWaiters();
+  if (tab === 'statistik') renderStats();
+  if (tab === 'einstellungen' && !dirty) renderSettings();
+}
+const valid = () => S.orders.filter(o => o.status !== 'storno');
+const sum = list => Math.round(list.reduce((s, o) => s + o.total, 0) * 100) / 100;
+
+function kpis(el) {
+  const v = valid();
+  const open = new Set(S.orders.filter(o => o.status === 'open').map(o => o.table));
+  const items = v.reduce((s, o) => s + o.lines.reduce((a, l) => a + l.qty, 0), 0);
+  el.innerHTML = [
+    ['Umsatz', euro(sum(v))], ['Bestellungen', v.length], ['Artikel', items],
+    ['Ø pro Bestellung', v.length ? euro(sum(v) / v.length) : '–'], ['Offene Tische', open.size],
+  ].map(([l, x]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${x}</div></div>`).join('');
+}
+
+function printBadges(o) {
+  return Object.entries(o.prints || {}).map(([k, p]) => `<span class="badge ${p.state}" title="${esc(p.error || '')}">${esc(p.label)} ${({ ok: '✓', error: '✗', pending: '…', ignored: '✗ ignoriert' })[p.state] || ''}</span>`).join('');
+}
+
+function renderLive() {
+  kpis($('kpis'));
+  // Druckfehler
+  const errs = [];
+  for (const o of S.orders) for (const [k, p] of Object.entries(o.prints || {})) if (p.state === 'error' && o.status !== 'storno') errs.push({ o, k, p });
+  $('alerts').innerHTML = errs.map(({ o, k, p }) => `<div class="alert"><b>⚠ Nicht gedruckt: ${esc(p.label)}</b>
+    <span>Nr. ${o.nr} · Tisch ${o.table} · ${esc(o.waiter)} · ${hm(o.ts)}</span><span class="muted">${esc(p.target || '')} – ${esc(p.error || '')}</span>
+    <span class="sp"></span><button class="primary" data-reprint="${o.nr}" data-target="${esc(k)}">Nochmal drucken</button>
+    <button data-ignore="${o.nr}" data-target="${esc(k)}">Ignorieren</button></div>`).join('');
+
+  // Offene Tische
+  const byTable = new Map();
+  for (const o of S.orders) if (o.status === 'open') { if (!byTable.has(o.table)) byTable.set(o.table, []); byTable.get(o.table).push(o); }
+  const now = Date.now();
+  const cards = [...byTable.entries()].sort((a, b) => a[1][0].ts - b[1][0].ts).map(([t, list]) => {
+    const age = Math.floor((now - list[0].ts) / 60000);
+    const waiters = [...new Set(list.map(o => o.waiter))].join(', ');
+    return `<div class="tcard ${age >= 20 ? 'old' : age >= 10 ? 'mid' : ''}">
+      <div class="th"><span class="t">Tisch ${t}</span><span class="w">${esc(waiters)}</span><span class="age">${age} min</span></div>
+      ${list.map(o => `<div class="ord"><div class="oh"><span>Nr. ${o.nr} · ${hm(o.ts)} · ${euro(o.total)}</span><button class="okb" data-done="${o.nr}">✓ serviert</button></div>
+        <ul>${o.lines.map(l => `<li>${l.qty} × ${esc(l.name)}${l.extras.length ? ` <span class="ex">(${esc(l.extras.map(x => x.name).join(', '))})</span>` : ''}</li>`).join('')}</ul>
+        ${o.note ? `<div class="note">Notiz: ${esc(o.note)}</div>` : ''}</div>`).join('')}
+      ${list.length > 1 ? `<div class="btnrow" style="margin:6px 0 0"><button class="okb" data-donetable="${t}">✓ Ganzer Tisch serviert</button></div>` : ''}
+    </div>`;
+  });
+  $('tables').innerHTML = cards.join('') || '<div class="empty">Keine offenen Tische 🎉</div>';
+  $('openInfo').textContent = byTable.size ? `(${byTable.size})` : '';
+
+  // Ausverkauft
+  $('soldout').innerHTML = S.config.products.map(p => `<button class="${p.soldOut ? 'out' : ''}" data-sold="${esc(p.id)}">${esc(p.name)}</button>`).join('');
+
+  // Feed
+  const last = S.orders.slice(-40).reverse();
+  $('feed').innerHTML = last.map(o => `<div class="row ${o.status}">
+      <span class="nr">${o.nr}</span><span>${hm(o.ts)}</span>
+      <span><b>Tisch ${o.table}</b> · ${esc(o.waiter)} · <span class="tot">${euro(o.total)}</span>${o.status === 'storno' ? ' <b style="color:var(--bad)">STORNO</b>' : o.status === 'done' ? ' <span class="muted">serviert</span>' : ''}
+        <div class="sub">${o.lines.map(l => `${l.qty}× ${esc(l.name)}`).join(', ')}</div><div>${printBadges(o)}</div></span>
+      <span class="acts">
+        ${o.status === 'done' ? `<button data-reopen="${o.nr}">wieder offen</button>` : ''}
+        <button data-reprintmenu="${o.nr}">Drucken…</button>
+        ${o.status === 'storno' ? `<button data-unstorno="${o.nr}">Storno zurück</button>` : `<button data-storno="${o.nr}">Storno</button>`}
+      </span></div>`).join('') || '<div class="empty">Noch keine Bestellungen</div>';
+}
+
+async function act(nr, action, body) {
+  try { await api(`/api/station/orders/${nr}/${action}`, { method: 'POST', body: JSON.stringify(body || {}) }); await load(); }
+  catch (e) { toast(e.message); }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.done) return act(d.done, 'done');
+  if (d.donetable) { for (const o of S.orders.filter(o => o.status === 'open' && o.table === +d.donetable)) await api(`/api/station/orders/${o.nr}/done`, { method: 'POST' }); return load(); }
+  if (d.reopen) return act(d.reopen, 'open');
+  if (d.reprint) { toast('Wird gedruckt …'); return act(d.reprint, 'reprint', { target: d.target }); }
+  if (d.ignore) {
+    return act(d.ignore, 'ignore', { target: d.target });
+  }
+  if (d.storno) {
+    const o = S.orders.find(x => x.nr === +d.storno);
+    if (await confirmBox(`Nr. ${o.nr} stornieren?`, `Tisch ${o.table} · ${o.waiter} · ${euro(o.total)}\nDer Betrag zählt dann nicht mehr zur Abrechnung von ${o.waiter}.`, 'Stornieren', true)) act(o.nr, 'storno');
+    return;
+  }
+  if (d.unstorno) return act(d.unstorno, 'unstorno');
+  if (d.reprintmenu) return reprintMenu(+d.reprintmenu);
+  if (d.sold) {
+    const p = S.config.products.find(x => x.id === d.sold);
+    const cfg = JSON.parse(JSON.stringify(S.config));
+    cfg.products.find(x => x.id === p.id).soldOut = !p.soldOut;
+    try { await api('/api/station/config', { method: 'PUT', body: JSON.stringify(cfg) }); toast(`${p.name}: ${p.soldOut ? 'wieder verfügbar' : 'AUSVERKAUFT'}`); if (dirty) { const dp = draft.products.find(x => x.id === p.id); if (dp) dp.soldOut = !p.soldOut; } await load(); }
+    catch (err) { toast(err.message); }
+  }
+});
+function reprintMenu(nr) {
+  const o = S.orders.find(x => x.nr === nr);
+  const targets = S.config.printers.filter(p => p.enabled && p.ip && o.lines.some(l => p.cats.includes(l.cat))).map(p => [p.id, p.name]);
+  const w = S.config.waiters.find(x => x.name === o.waiter);
+  if (w && w.printerIp) targets.push(['bed', 'Beleg ' + w.name]);
+  $('modalBox').innerHTML = `<h3>Nr. ${nr} nochmal drucken</h3><p>Tisch ${o.table} · ${esc(o.waiter)}</p><div class="row" style="justify-content:flex-start">
+    ${targets.map(([id, n]) => `<button class="primary" data-rp="${esc(id)}">${esc(n)}</button>`).join('')}
+    ${targets.length > 1 ? '<button class="primary" data-rp="all">Alle</button>' : ''}
+    ${targets.length ? '' : '<span class="muted">Kein passender Drucker eingerichtet.</span>'}</div>
+    <div class="row"><button id="rpClose">Schließen</button></div>`;
+  $('modal').classList.add('on');
+  $('rpClose').onclick = () => $('modal').classList.remove('on');
+  $('modalBox').querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { $('modal').classList.remove('on'); toast('Wird gedruckt …'); act(nr, 'reprint', { target: b.dataset.rp }); });
+}
+
+// ---------- Abrechnung ----------
+function waiterRows() {
+  const names = [...new Set([...S.config.waiters.map(w => w.name), ...S.orders.map(o => o.waiter)])];
+  return names.map(n => {
+    const mine = S.orders.filter(o => o.waiter === n);
+    const v = mine.filter(o => o.status !== 'storno');
+    return { name: n, count: v.length, storno: mine.length - v.length, total: sum(v), last: v.length ? v[v.length - 1].ts : null,
+      items: v.reduce((s, o) => s + o.lines.reduce((a, l) => a + l.qty, 0), 0) };
+  });
+}
+function renderWaiters() {
+  const rows = waiterRows();
+  const t = sum(valid());
+  $('waiterTable').innerHTML = `<tr><th>Bedienung</th><th class="num">Bestellungen</th><th class="num">Artikel</th><th class="num">Storniert</th><th>Letzte</th><th class="num">Abzugeben</th></tr>` +
+    rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.count}</td><td class="num">${r.items}</td><td class="num">${r.storno || ''}</td><td>${r.last ? hm(r.last) : ''}</td><td class="num"><b>${euro(r.total)}</b></td></tr>`).join('') +
+    `<tr class="sumrow"><td>Gesamt</td><td class="num">${valid().length}</td><td class="num">${rows.reduce((s, r) => s + r.items, 0)}</td><td></td><td></td><td class="num">${euro(t)}</td></tr>`;
+}
+
+// ---------- Statistik ----------
+function productRows() {
+  const agg = new Map();
+  for (const o of valid()) for (const l of o.lines) {
+    const k = l.name + '|' + l.cat;
+    const a = agg.get(k) || { name: l.name, cat: l.cat, qty: 0, sum: 0 };
+    a.qty += l.qty; a.sum += l.qty * l.price; agg.set(k, a);
+  }
+  const cats = S.config.categories;
+  return [...agg.values()].sort((a, b) => (cats.indexOf(a.cat) - cats.indexOf(b.cat)) || b.sum - a.sum);
+}
+function renderStats() {
+  kpis($('kpis2'));
+  const rows = productRows(), total = sum(valid()) || 1;
+  let html = '<tr><th>Produkt</th><th class="num">Anzahl</th><th class="num">Umsatz</th><th class="num">Anteil</th><th style="width:30%"></th></tr>';
+  let cat = null;
+  for (const r of rows) {
+    if (r.cat !== cat) {
+      cat = r.cat;
+      const cr = rows.filter(x => x.cat === cat);
+      html += `<tr class="cat"><td>${esc(cat)}</td><td class="num">${cr.reduce((s, x) => s + x.qty, 0)}</td><td class="num">${euro(cr.reduce((s, x) => s + x.sum, 0))}</td><td class="num">${Math.round(cr.reduce((s, x) => s + x.sum, 0) / total * 100)} %</td><td></td></tr>`;
+    }
+    html += `<tr><td>${esc(r.name)}</td><td class="num">${r.qty}</td><td class="num">${euro(r.sum)}</td><td class="num">${Math.round(r.sum / total * 100)} %</td><td><div class="bar" style="width:${Math.round(r.sum / total * 100)}%"></div></td></tr>`;
+  }
+  $('prodTable').innerHTML = rows.length ? html : '<tr><td class="muted">Noch keine Verkäufe</td></tr>';
+  const hours = new Map();
+  for (const o of valid()) { const d = new Date(o.ts); const k = d.toLocaleDateString('de-DE') + ' ' + String(d.getHours()).padStart(2, '0') + ':00'; const h = hours.get(k) || { n: 0, s: 0 }; h.n++; h.s += o.total; hours.set(k, h); }
+  const maxS = Math.max(1, ...[...hours.values()].map(h => h.s));
+  $('hourTable').innerHTML = '<tr><th>Stunde</th><th class="num">Bestellungen</th><th class="num">Umsatz</th><th style="width:40%"></th></tr>' +
+    [...hours.entries()].map(([k, h]) => `<tr><td>${k}</td><td class="num">${h.n}</td><td class="num">${euro(h.s)}</td><td><div class="bar" style="width:${Math.round(h.s / maxS * 100)}%"></div></td></tr>`).join('');
+}
+
+// ---------- CSV (Strichpunkt + Komma, öffnet sich direkt in Excel) ----------
+function downloadCsv(name, rows) {
+  const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const text = '﻿' + rows.map(r => r.map(cell).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${S.config.eventName.replace(/[^\wäöüÄÖÜß -]/g, '')} ${name} ${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function csvOrders() {
+  const rows = [['Nr', 'Datum', 'Uhrzeit', 'Tisch', 'Bedienung', 'Status', 'Produkt', 'Extras', 'Kategorie', 'Menge', 'Einzelpreis €', 'Summe €', 'Bestellung gesamt €', 'Gegeben €', 'Rückgeld €', 'Notiz']];
+  for (const o of S.orders) {
+    const d = new Date(o.ts);
+    for (const l of o.lines) rows.push([o.nr, d.toLocaleDateString('de-DE'), d.toLocaleTimeString('de-DE'), o.table, o.waiter,
+      { open: 'offen', done: 'serviert', storno: 'storniert' }[o.status], l.name, l.extras.map(x => x.name).join(', '), l.cat, l.qty, num(l.price), num(l.price * l.qty), num(o.total), num(o.given), num(o.change), o.note || '']);
+  }
+  downloadCsv('Bestellungen', rows);
+}
+function csvProducts() {
+  const rows = [['Produkt', 'Kategorie', 'Anzahl', 'Umsatz €']];
+  for (const r of productRows()) rows.push([r.name, r.cat, r.qty, num(r.sum)]);
+  rows.push(['Gesamt', '', productRows().reduce((s, r) => s + r.qty, 0), num(sum(valid()))]);
+  downloadCsv('Produkte', rows);
+}
+function csvWaiters() {
+  const rows = [['Bedienung', 'Bestellungen', 'Artikel', 'Storniert', 'Abzugeben €']];
+  for (const r of waiterRows()) rows.push([r.name, r.count, r.items, r.storno, num(r.total)]);
+  rows.push(['Gesamt', valid().length, '', '', num(sum(valid()))]);
+  downloadCsv('Abrechnung', rows);
+}
+$('csvOrders').onclick = csvOrders; $('csvProducts').onclick = csvProducts;
+$('csvWaiters').onclick = csvWaiters; $('csvWaiters2').onclick = csvWaiters;
+
+// ---------- Einstellungen ----------
+function markDirty() { dirty = true; $('savebar').classList.add('on'); }
+function renderSettings() {
+  const c = draft;
+  document.querySelectorAll('[data-k]').forEach(el => { if (el.type === 'checkbox') el.checked = !!c[el.dataset.k]; else el.value = c[el.dataset.k] ?? ''; });
+  const cats = c.categories;
+  $('printerEdit').innerHTML = `<tr><th>Name</th><th>IP-Adresse</th><th>Port</th><th>An</th><th>Kategorien</th><th></th></tr>` + c.printers.map((p, i) => `<tr>
+    <td style="width:120px"><input value="${esc(p.name)}" data-pr="${i}" data-f="name"></td>
+    <td style="width:150px"><input value="${esc(p.ip)}" data-pr="${i}" data-f="ip" placeholder="192.168.1.201"></td>
+    <td style="width:80px"><input value="${p.port}" data-pr="${i}" data-f="port" type="number"></td>
+    <td><input type="checkbox" ${p.enabled ? 'checked' : ''} data-pr="${i}" data-f="enabled"></td>
+    <td class="cats">${cats.map(ct => `<label><input type="checkbox" ${p.cats.includes(ct) ? 'checked' : ''} data-pr="${i}" data-cat="${esc(ct)}">${esc(ct)}</label>`).join('')}</td>
+    <td style="white-space:nowrap"><button data-test="${i}" data-kind="pr">Testbon</button> <button data-del="${i}" data-kind="pr">✕</button></td></tr>`).join('');
+  const unrouted = cats.filter(ct => c.products.some(p => p.cat === ct) && !c.printers.some(p => p.enabled && p.ip && p.cats.includes(ct)));
+  $('routeWarn').innerHTML = unrouted.length ? `<div class="warnbox">⚠ Wird nirgends gedruckt: <b>${unrouted.map(esc).join(', ')}</b></div>` : '';
+
+  $('waiterEdit').innerHTML = `<tr><th>Name</th><th>IP mobiler Drucker (optional)</th><th>Port</th><th></th></tr>` + c.waiters.map((w, i) => `<tr>
+    <td style="width:200px"><input value="${esc(w.name)}" data-wa="${i}" data-f="name"></td>
+    <td style="width:170px"><input value="${esc(w.printerIp)}" data-wa="${i}" data-f="printerIp" placeholder="leer = kein Beleg"></td>
+    <td style="width:80px"><input value="${w.port}" data-wa="${i}" data-f="port" type="number"></td>
+    <td style="white-space:nowrap">${w.printerIp ? `<button data-test="${i}" data-kind="wa">Testbon</button> ` : ''}<button data-del="${i}" data-kind="wa">✕</button></td></tr>`).join('');
+
+  $('productEdit').innerHTML = `<tr><th>Name</th><th>Kategorie</th><th>Preis €</th><th>Farbe</th><th>Extras</th><th>Aus</th><th></th></tr>` + c.products.map((p, i) => `<tr>
+    <td><input value="${esc(p.name)}" data-p="${i}" data-f="name"></td>
+    <td><select data-p="${i}" data-f="cat">${cats.map(ct => `<option ${ct === p.cat ? 'selected' : ''}>${esc(ct)}</option>`).join('')}</select></td>
+    <td style="width:90px"><input value="${num(p.price)}" data-p="${i}" data-f="price" inputmode="decimal"></td>
+    <td style="width:56px"><input type="color" value="${p.color}" data-p="${i}" data-f="color" style="padding:0;width:44px;height:32px"></td>
+    <td><input value="${esc(p.extras.map(x => x.price ? `${x.name}:${num(x.price)}` : x.name).join('; '))}" data-p="${i}" data-f="extras" placeholder="keine"></td>
+    <td><input type="checkbox" ${p.soldOut ? 'checked' : ''} data-p="${i}" data-f="soldOut" title="ausverkauft"></td>
+    <td style="white-space:nowrap"><button data-mv="${i}" data-dir="-1">↑</button><button data-mv="${i}" data-dir="1">↓</button> <button data-del="${i}" data-kind="p">✕</button></td></tr>`).join('');
+
+  $('qrPrinter').innerHTML = c.printers.filter(p => p.ip).map(p => `<option value="${esc(p.ip)}|${p.port}">${esc(p.name)} (${esc(p.ip)})</option>`).join('');
+}
+$('tab-einstellungen').addEventListener('input', e => {
+  const t = e.target, d = t.dataset, c = draft;
+  if (d.k) c[d.k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) : t.value;
+  else if (d.pr != null && d.cat) { const p = c.printers[d.pr]; p.cats = t.checked ? [...p.cats, d.cat] : p.cats.filter(x => x !== d.cat); }
+  else if (d.pr != null) c.printers[d.pr][d.f] = t.type === 'checkbox' ? t.checked : t.value;
+  else if (d.wa != null) c.waiters[d.wa][d.f] = t.value;
+  else if (d.p != null) {
+    const p = c.products[d.p];
+    if (d.f === 'extras') p.extras = t.value.split(';').map(s => s.trim()).filter(Boolean).map(s => { const [n, pr] = s.split(':'); return { name: n.trim(), price: Number(String(pr || '0').replace(',', '.')) || 0 }; });
+    else if (d.f === 'price') p.price = Number(t.value.replace(',', '.')) || 0;
+    else if (d.f === 'soldOut') p.soldOut = t.checked;
+    else p[d.f] = t.value;
+  } else return;
+  markDirty();
+  if (d.cat || d.f === 'enabled' || d.f === 'ip' || d.f === 'cat') {
+    // Warnung „wird nirgends gedruckt“ und QR-Auswahl aktuell halten, ohne Eingabefelder neu zu bauen
+    const cats = c.categories;
+    const unrouted = cats.filter(ct => c.products.some(p => p.cat === ct) && !c.printers.some(p => p.enabled && p.ip && p.cats.includes(ct)));
+    $('routeWarn').innerHTML = unrouted.length ? `<div class="warnbox">⚠ Wird nirgends gedruckt: <b>${unrouted.map(esc).join(', ')}</b></div>` : '';
+  }
+});
+$('tab-einstellungen').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset, c = draft;
+  if (d.del != null) {
+    const list = { pr: c.printers, wa: c.waiters, p: c.products }[d.kind];
+    const item = list[d.del];
+    if (!(await confirmBox(`„${item.name}“ entfernen?`, 'Wird erst mit „Speichern“ wirksam.', 'Entfernen', true))) return;
+    list.splice(d.del, 1); markDirty(); renderSettings();
+  } else if (d.mv != null) {
+    const i = +d.mv, j = i + +d.dir;
+    if (j < 0 || j >= c.products.length) return;
+    [c.products[i], c.products[j]] = [c.products[j], c.products[i]]; markDirty(); renderSettings();
+  } else if (d.test != null) {
+    const x = d.kind === 'pr' ? c.printers[d.test] : c.waiters[d.test];
+    const ip = d.kind === 'pr' ? x.ip : x.printerIp;
+    toast('Testbon wird gesendet …');
+    try {
+      const r = await api('/api/station/testprint', { method: 'POST', body: JSON.stringify({ ip, port: x.port, label: d.kind === 'pr' ? x.name : 'Beleg ' + x.name }) });
+      toast(r.ok ? `✓ Testbon an ${x.name} gesendet` : `✗ ${x.name}: ${r.error}`, 5000);
+    } catch (err) { toast(err.message); }
+  }
+});
+$('addPrinter').onclick = () => { draft.printers.push({ id: '', name: 'Neuer Drucker', ip: '', port: 9100, enabled: true, cats: [] }); markDirty(); renderSettings(); };
+$('addWaiter').onclick = () => { draft.waiters.push({ name: 'Name' + (draft.waiters.length + 1), printerIp: '', port: 9100 }); markDirty(); renderSettings(); };
+$('addProduct').onclick = () => { draft.products.push({ id: '', name: 'Neues Produkt', cat: 'Essen', price: 0, color: '#3d6b8c', extras: [], soldOut: false }); markDirty(); renderSettings(); };
+$('saveBtn').onclick = async () => {
+  try {
+    const r = await api('/api/station/config', { method: 'PUT', body: JSON.stringify(draft) });
+    if (r.config.stationPin !== pin) { pin = r.config.stationPin; sessionStorage.setItem('mlv-pin', pin); es.close(); connect(); }
+    dirty = false; $('savebar').classList.remove('on'); toast('✓ Gespeichert. Die Handys holen sich die Änderungen bei der nächsten Bestellung.');
+    await load(); renderSettings();
+  } catch (e) { toast(e.message); }
+};
+$('discardBtn').onclick = () => { dirty = false; $('savebar').classList.remove('on'); draft = JSON.parse(JSON.stringify(S.config)); renderSettings(); };
+$('qrPrint').onclick = async () => {
+  const v = $('qrPrinter').value; if (!v) return toast('Zuerst einen Drucker mit IP eintragen');
+  const [ip, port] = v.split('|');
+  try { const r = await api('/api/station/testprint', { method: 'POST', body: JSON.stringify({ ip, port, qr: true }) }); toast(r.ok ? '✓ QR-Code gedruckt' : '✗ ' + r.error, 5000); }
+  catch (e) { toast(e.message); }
+};
+$('archiveBtn').onclick = async () => {
+  if (!(await confirmBox('Neuen Festtag beginnen?', `Alle ${S.orders.length} Bestellungen werden archiviert und aus der Übersicht entfernt. Die Nummern beginnen wieder bei 1.\n\nVorher die CSV-Dateien exportieren!`, 'Archivieren', true))) return;
+  try { const r = await api('/api/station/archive', { method: 'POST' }); toast('✓ Archiviert: ' + r.file, 5000); await load(); }
+  catch (e) { toast(e.message); }
+};
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- Start ----------
+load().then(connect).catch(e => { document.querySelector('main').innerHTML = `<div class="empty">Fehler: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

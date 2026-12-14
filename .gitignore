@@ -1,0 +1,5 @@
+# Festdaten (Bestellungen, Einstellungen, Archiv) gehören nicht ins Repo
+data/
+node_modules/
+*.log
+data-test/

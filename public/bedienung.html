@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#15161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Bestellen</title>
+<style>
+  :root {
+    --bg: #15161a; --panel: #212329; --panel2: #2b2e36; --line: #3a3d47;
+    --text: #f3f3f5; --muted: #a2a6b2; --accent: #f0a63a; --ok: #3cb46e; --bad: #e0524a;
+    --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 16px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+  body { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  button { font: inherit; color: inherit; border: 0; border-radius: 12px; background: var(--panel2); cursor: pointer; touch-action: manipulation; }
+  button:active { filter: brightness(1.35); }
+  button:disabled { opacity: .35; }
+  .screen { display: none; position: fixed; inset: 0; flex-direction: column; padding-top: var(--safe-t); }
+  .screen.on { display: flex; }
+
+  /* Kopfzeile */
+  .top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #0d0e11; border-bottom: 1px solid var(--line); min-height: 56px; }
+  .top .title { font-weight: 700; font-size: 20px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top button { padding: 9px 12px; font-size: 15px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 999px; background: var(--panel2); font-weight: 600; }
+  .outbox { background: #6b4a10; color: #ffd890; display: none; }
+  .outbox.on { display: inline-flex; }
+
+  /* Anmeldung */
+  #login .body { flex: 1; overflow: auto; padding: 18px; }
+  #login h1 { font-size: 26px; margin: 8px 0 4px; }
+  #login p { color: var(--muted); margin: 0 0 18px; }
+  .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .names button { padding: 22px 10px; font-size: 22px; font-weight: 700; }
+
+  /* Tischwahl */
+  #table .body { flex: 1; display: flex; flex-direction: column; padding: 12px 14px calc(14px + var(--safe-b)); gap: 12px; min-height: 0; }
+  .tdisplay { text-align: center; background: var(--panel); border-radius: 16px; padding: 10px; }
+  .tdisplay .lbl { color: var(--muted); font-size: 15px; }
+  .tdisplay .num { font-size: 64px; font-weight: 800; line-height: 1.05; min-height: 68px; letter-spacing: 2px; }
+  .tdisplay .num.empty { color: #555a66; }
+  .tdisplay .err { color: var(--bad); font-size: 15px; min-height: 19px; }
+  .recent { display: flex; gap: 8px; overflow-x: auto; min-height: 42px; scrollbar-width: none; }
+  .recent::-webkit-scrollbar { display: none; }
+  .recent .chip { flex: none; font-size: 17px; }
+  .pad { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 10px; min-height: 260px; }
+  .pad button { font-size: 34px; font-weight: 700; background: var(--panel); }
+  .pad button.ok { background: var(--accent); color: #1b1300; }
+  .pad button.ok:disabled { background: var(--panel2); color: var(--muted); opacity: .6; }
+  .pad button.fn { font-size: 26px; color: var(--muted); }
+
+  /* Produkte */
+  .cats { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; background: #101115; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cats button { flex: none; padding: 9px 13px; font-size: 15px; border-radius: 999px; position: relative; white-space: nowrap; }
+  .cats button.sel { background: var(--accent); color: #1b1300; font-weight: 700; }
+  .cats .n { display: inline-block; min-width: 20px; padding: 0 5px; margin-left: 4px; border-radius: 10px; background: #0008; color: #fff; font-size: 13px; text-align: center; }
+  .grid { flex: 1; overflow-y: auto; padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
+  .grid h3 { grid-column: 1 / -1; margin: 6px 2px -2px; font-size: 14px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  .prod { position: relative; min-height: 92px; padding: 10px; text-align: left; display: flex; flex-direction: column; justify-content: space-between; border-radius: 14px; }
+  .prod .nm { font-size: 18px; font-weight: 700; line-height: 1.15; }
+  .prod .pr { font-size: 16px; opacity: .9; }
+  .prod .q { position: absolute; top: -6px; right: -6px; min-width: 30px; height: 30px; border-radius: 15px; background: #fff; color: #111; font-weight: 800; font-size: 17px; display: flex; align-items: center; justify-content: center; padding: 0 7px; box-shadow: 0 2px 6px #0008; }
+  .prod.out { opacity: .35; }
+  .prod.out .pr::after { content: " · AUS"; font-weight: 800; }
+  .prod.flash { animation: flash .25s; }
+  @keyframes flash { from { filter: brightness(2); } to { filter: none; } }
+  .bottom { display: flex; gap: 10px; padding: 10px 12px calc(10px + var(--safe-b)); background: #0d0e11; border-top: 1px solid var(--line); }
+  .bottom button { padding: 16px 12px; font-size: 19px; font-weight: 700; }
+  .bottom .cartbtn { flex: 1; text-align: left; }
+  .bottom .go { flex: 1; background: var(--accent); color: #1b1300; }
+
+  /* Warenkorb (Blatt von unten) */
+  .sheet-bg { position: fixed; inset: 0; background: #000a; display: none; z-index: 20; }
+  .sheet-bg.on { display: block; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 86%; background: var(--panel); border-radius: 18px 18px 0 0; z-index: 21; display: none; flex-direction: column; padding-bottom: var(--safe-b); }
+  .sheet.on { display: flex; }
+  .sheet .hd { display: flex; align-items: center; gap: 8px; padding: 14px 14px 8px; }
+  .sheet .hd b { flex: 1; font-size: 20px; }
+  .sheet .hd button { padding: 9px 12px; font-size: 15px; }
+  .lines { overflow-y: auto; padding: 0 12px; }
+  .ln { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .ln .txt { flex: 1; min-width: 0; }
+  .ln .txt .n1 { font-weight: 700; font-size: 17px; }
+  .ln .txt .ex { color: var(--muted); font-size: 14px; }
+  .ln .qty { font-size: 20px; font-weight: 800; min-width: 28px; text-align: center; }
+  .ln button { width: 46px; height: 46px; font-size: 26px; font-weight: 700; }
+  .ln .sum { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+  .note { margin: 10px 12px 0; width: calc(100% - 24px); padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 16px; -webkit-user-select: text; user-select: text; }
+  .sheet .ft { display: flex; gap: 10px; padding: 12px; }
+  .sheet .ft button { flex: 1; padding: 16px; font-size: 18px; font-weight: 700; }
+  .empty-cart { color: var(--muted); text-align: center; padding: 30px 0; }
+
+  /* Dialog */
+  .modal { position: fixed; inset: 0; background: #000b; display: none; z-index: 30; align-items: center; justify-content: center; padding: 18px; }
+  .modal.on { display: flex; }
+  .modal .box { background: var(--panel); border-radius: 18px; padding: 18px; width: 100%; max-width: 420px; max-height: 90%; overflow: auto; }
+  .modal h2 { margin: 0 0 6px; font-size: 22px; }
+  .modal p { margin: 0 0 14px; color: var(--muted); white-space: pre-line; }
+  .modal .opts { display: grid; gap: 8px; margin-bottom: 14px; }
+  .modal .opts button { padding: 15px; font-size: 18px; text-align: left; display: flex; justify-content: space-between; }
+  .modal .opts button.sel { background: var(--accent); color: #1b1300; font-weight: 700; }
+  .modal .row { display: flex; gap: 10px; }
+  .modal .row button { flex: 1; padding: 15px; font-size: 18px; font-weight: 700; }
+  .primary { background: var(--accent) !important; color: #1b1300 !important; }
+  .danger { background: var(--bad) !important; color: #fff !important; }
+
+  /* Kassieren */
+  #pay .body { flex: 1; display: flex; flex-direction: column; padding: 10px 14px calc(12px + var(--safe-b)); gap: 10px; min-height: 0; }
+  .sumbox { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sumbox div { background: var(--panel); border-radius: 14px; padding: 8px 12px; }
+  .sumbox .l { color: var(--muted); font-size: 14px; }
+  .sumbox .v { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .change { background: var(--panel); border-radius: 14px; padding: 8px 12px; text-align: center; }
+  .change .l { color: var(--muted); font-size: 15px; }
+  .change .v { font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .change.ok .v { color: #6fe39b; }
+  .change.miss .v { color: var(--bad); }
+  .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .quick button { padding: 12px 0; font-size: 18px; font-weight: 700; }
+  .quick button.exact { grid-column: span 5; background: #2f4a3a; }
+  #pay .pad { min-height: 210px; }
+  #pay .pad button { font-size: 28px; }
+  .send { padding: 18px; font-size: 21px; font-weight: 800; background: var(--ok) !important; color: #fff !important; }
+
+  /* Fertig */
+  #done .body { flex: 1; overflow: auto; padding: 18px 16px calc(16px + var(--safe-b)); display: flex; flex-direction: column; gap: 14px; }
+  .big-ok { text-align: center; }
+  .big-ok .icon { font-size: 64px; line-height: 1; }
+  .big-ok h1 { margin: 6px 0 2px; font-size: 28px; }
+  .big-ok .sub { color: var(--muted); font-size: 18px; }
+  .backmoney { text-align: center; background: #1f3a2a; border-radius: 16px; padding: 12px; }
+  .backmoney .v { font-size: 48px; font-weight: 800; color: #6fe39b; }
+  .prints { display: grid; gap: 8px; }
+  .prints div { background: var(--panel); border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; font-size: 17px; }
+  .prints .st-ok { color: #6fe39b; } .prints .st-error { color: #ff8a80; } .prints .st-pending { color: var(--accent); }
+  #done .actions { margin-top: auto; display: grid; gap: 10px; }
+  #done .actions button { padding: 18px; font-size: 20px; font-weight: 700; }
+
+  /* Meine Abrechnung */
+  #mine .body { flex: 1; overflow: auto; padding: 14px 14px calc(14px + var(--safe-b)); }
+  .tot { background: var(--panel); border-radius: 16px; padding: 14px; text-align: center; margin-bottom: 14px; }
+  .tot .v { font-size: 42px; font-weight: 800; }
+  .tot .l { color: var(--muted); }
+  .olist div { display: flex; gap: 10px; padding: 11px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .olist .s { flex: 1; color: var(--muted); }
+  .olist .storno { text-decoration: line-through; opacity: .5; }
+  .muted { color: var(--muted); }
+  .toast { position: fixed; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%); background: #000d; padding: 10px 16px; border-radius: 10px; z-index: 50; display: none; max-width: 90%; text-align: center; }
+  .toast.on { display: block; }
+</style>
+</head>
+<body>
+
+<!-- 1. Wer bedient? -->
+<section class="screen" id="login">
+  <div class="top"><div class="title" id="eventTitle">Bestellen</div></div>
+  <div class="body">
+    <h1>Wer bist du?</h1>
+    <p>Namen antippen. Das Handy merkt sich die Auswahl.</p>
+    <div class="names" id="names"></div>
+    <p class="muted" id="loginErr" style="margin-top:18px"></p>
+  </div>
+</section>
+
+<!-- 2. Tisch wählen -->
+<section class="screen" id="table">
+  <div class="top">
+    <button class="chip" id="whoBtn">👤 <span id="whoName"></span></button>
+    <div class="title"></div>
+    <button class="chip outbox" id="outboxChip">⏳ <span></span></button>
+    <button id="mineBtn">Meine Abrechnung</button>
+  </div>
+  <div class="body">
+    <div class="tdisplay"><div class="lbl">Tischnummer</div><div class="num empty" id="tnum">–</div><div class="err" id="terr"></div></div>
+    <div class="recent" id="recent"></div>
+    <div class="pad" id="tpad"></div>
+  </div>
+</section>
+
+<!-- 3. Produkte -->
+<section class="screen" id="order">
+  <div class="top">
+    <button id="toTable">‹ Tisch</button>
+    <div class="title" id="orderTitle"></div>
+    <button id="undoBtn">↶</button>
+  </div>
+  <div class="cats" id="cats"></div>
+  <div class="grid" id="grid"></div>
+  <div class="bottom">
+    <button class="cartbtn" id="cartBtn">🧾 <span id="cartInfo">leer</span></button>
+    <button class="go" id="payBtn">Kassieren ›</button>
+  </div>
+</section>
+
+<!-- 4. Kassieren -->
+<section class="screen" id="pay">
+  <div class="top">
+    <button id="payBack">‹ Zurück</button>
+    <div class="title" id="payTitle"></div>
+  </div>
+  <div class="body">
+    <div class="sumbox">
+      <div><div class="l">Summe</div><div class="v" id="paySum"></div></div>
+      <div><div class="l">Gegeben</div><div class="v" id="payGiven"></div></div>
+    </div>
+    <div class="change" id="changeBox"><div class="l" id="changeLbl">Rückgeld</div><div class="v" id="changeVal"></div></div>
+    <div class="quick" id="quick"></div>
+    <div class="pad" id="mpad"></div>
+    <button class="send" id="sendBtn">Senden &amp; drucken</button>
+  </div>
+</section>
+
+<!-- 5. Gesendet -->
+<section class="screen" id="done">
+  <div class="top"><div class="title" id="doneTitle">Bestellung</div></div>
+  <div class="body">
+    <div class="big-ok"><div class="icon" id="doneIcon">✅</div><h1 id="doneHead"></h1><div class="sub" id="doneSub"></div></div>
+    <div class="backmoney" id="doneChange"><div class="muted">Rückgeld geben</div><div class="v"></div></div>
+    <div class="prints" id="donePrints"></div>
+    <div class="actions">
+      <button class="primary" id="nextBtn">Nächste Bestellung</button>
+      <button id="sameBtn">Nochmal an diesen Tisch</button>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Meine Abrechnung -->
+<section class="screen" id="mine">
+  <div class="top"><button id="mineBack">‹ Zurück</button><div class="title">Meine Abrechnung</div><button id="mineReload">↻</button></div>
+  <div class="body">
+    <div class="tot"><div class="l" id="mineCount"></div><div class="v" id="mineTotal"></div><div class="l">an der Station abgeben (ohne Wechselgeld)</div></div>
+    <div class="olist" id="mineList"></div>
+  </div>
+</section>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet">
+  <div class="hd"><b id="sheetTitle">Bestellung</b><button id="clearBtn" class="danger">Leeren</button><button id="sheetClose">Fertig</button></div>
+  <div class="lines" id="lines"></div>
+  <input class="note" id="note" maxlength="200" placeholder="Notiz für Grill/Bar (optional)">
+  <div class="ft"><button class="primary" id="sheetPay">Kassieren ›</button></div>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+// ---------- Hilfen ----------
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('mlv-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('mlv-' + k, JSON.stringify(v)); } catch {} },
+};
+const euro = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' €';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+function vibrate(ms = 15) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+let toastTimer;
+function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms); }
+
+async function api(path, opts = {}, timeoutMs = 9000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(path, { ...opts, signal: ctl.signal, headers: { 'Content-Type': 'application/json' } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(data.error || 'Fehler ' + res.status); e.server = true; e.status = res.status; throw e; }
+    return data;
+  } finally { clearTimeout(timer); }
+}
+
+// ---------- Zustand ----------
+let cfg = LS.get('config', null);
+let waiter = LS.get('waiter', '');
+let table = null;            // gewählter Tisch
+let tableInput = '';
+let cart = [];               // [{key, pid, qty, extras:[names]}]
+let undoStack = [];
+let curCat = LS.get('cat', null);
+let given = '';              // Eingabe im Rückgeld-Rechner
+let outbox = LS.get('outbox', []);
+let lastOrder = null;
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  closeSheet();
+}
+
+async function loadConfig() {
+  try {
+    cfg = await api('/api/config', {}, 6000);
+    LS.set('config', cfg);
+  } catch (e) {
+    if (!cfg) throw e;
+  }
+  document.title = cfg.eventName + ' – Bestellen';
+  $('eventTitle').textContent = cfg.eventName;
+  return cfg;
+}
+
+const product = id => cfg.products.find(p => p.id === id);
+const linePrice = l => { const p = product(l.pid); if (!p) return 0; return p.price + p.extras.filter(x => l.extras.includes(x.name)).reduce((s, x) => s + x.price, 0); };
+const cartTotal = () => Math.round(cart.reduce((s, l) => s + linePrice(l) * l.qty, 0) * 100) / 100;
+const cartCount = () => cart.reduce((s, l) => s + l.qty, 0);
+
+// ---------- 1. Anmeldung ----------
+function renderLogin() {
+  $('names').innerHTML = cfg.waiters.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('') ||
+    '<p class="muted">Noch keine Bedienungen angelegt. An der Station unter Einstellungen → Bedienungen eintragen.</p>';
+}
+$('names').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  waiter = b.dataset.n; LS.set('waiter', waiter); vibrate();
+  goTable();
+};
+$('whoBtn').onclick = () => confirmBox('Bedienung wechseln?', `Angemeldet: ${waiter}`, 'Wechseln', () => { waiter = ''; LS.set('waiter', ''); renderLogin(); show('login'); });
+
+// ---------- 2. Tisch ----------
+function goTable(keepInput) {
+  if (!keepInput) tableInput = '';
+  $('whoName').textContent = waiter;
+  renderTable();
+  show('table');
+  loadConfig().then(() => {
+    if (!cfg.waiters.includes(waiter)) { waiter = ''; LS.set('waiter', ''); renderLogin(); show('login'); }
+  }).catch(() => {});
+}
+function renderTable() {
+  const n = $('tnum');
+  n.textContent = tableInput || '–';
+  n.classList.toggle('empty', !tableInput);
+  const v = parseInt(tableInput);
+  const valid = v >= 1 && v <= cfg.tables;
+  $('terr').textContent = tableInput && !valid ? `Tische gehen von 1 bis ${cfg.tables}` : '';
+  const okBtn = $('tpad').querySelector('.ok'); if (okBtn) okBtn.disabled = !valid;
+  const rec = LS.get('recent-' + waiter, []);
+  $('recent').innerHTML = rec.length ? rec.map(t => `<button class="chip" data-t="${t}">Tisch ${t}</button>`).join('') : '<span class="muted" style="align-self:center">Zuletzt bediente Tische erscheinen hier</span>';
+}
+$('tpad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-d="${d}">${d}</button>`).join('') +
+  '<button class="fn" data-d="del">⌫</button><button data-d="0">0</button><button class="ok" data-d="ok">OK</button>';
+$('tpad').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; vibrate(8);
+  const d = b.dataset.d;
+  if (d === 'del') tableInput = tableInput.slice(0, -1);
+  else if (d === 'ok') return pickTable(parseInt(tableInput));
+  else if (tableInput.length < 3) tableInput = (tableInput + d).replace(/^0+/, '');
+  renderTable();
+};
+$('recent').onclick = e => { const b = e.target.closest('button'); if (b) pickTable(parseInt(b.dataset.t)); };
+function pickTable(t) {
+  if (!(t >= 1 && t <= cfg.tables)) return;
+  table = t;
+  const key = 'recent-' + waiter;
+  LS.set(key, [t, ...LS.get(key, []).filter(x => x !== t)].slice(0, 10));
+  if (!cart.length) undoStack = [];
+  goOrder();
+}
+$('mineBtn').onclick = () => openMine();
+
+// ---------- 3. Produkte ----------
+function catsInUse() { return cfg.categories.filter(c => cfg.products.some(p => p.cat === c)); }
+function goOrder() {
+  $('orderTitle').textContent = `Tisch ${table} · ${waiter}`;
+  if (curCat && !catsInUse().includes(curCat)) curCat = null;
+  renderOrder();
+  show('order');
+}
+function renderOrder() {
+  const cats = catsInUse();
+  const countCat = c => cart.filter(l => product(l.pid)?.cat === c).reduce((s, l) => s + l.qty, 0);
+  $('cats').innerHTML = `<button data-c="" class="${curCat ? '' : 'sel'}">Alle</button>` + cats.map(c => {
+    const n = countCat(c);
+    return `<button data-c="${esc(c)}" class="${curCat === c ? 'sel' : ''}">${esc(c)}${n ? `<span class="n">${n}</span>` : ''}</button>`;
+  }).join('');
+  const shown = curCat ? [curCat] : cats;
+  let html = '';
+  for (const c of shown) {
+    if (!curCat) html += `<h3>${esc(c)}</h3>`;
+    for (const p of cfg.products.filter(p => p.cat === c)) {
+      const q = cart.filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
+      html += `<button class="prod${p.soldOut ? ' out' : ''}" data-p="${esc(p.id)}" style="background:${p.color}">
+        <span class="nm">${esc(p.name)}</span><span class="pr">${euro(p.price)}${p.extras.length ? ' · …' : ''}</span>${q ? `<span class="q">${q}</span>` : ''}</button>`;
+    }
+  }
+  $('grid').innerHTML = html;
+  const n = cartCount();
+  $('cartInfo').textContent = n ? `${n} · ${euro(cartTotal())}` : 'leer';
+  $('payBtn').disabled = !n;
+  $('undoBtn').disabled = !undoStack.length;
+  const sel = $('cats').querySelector('.sel'); if (sel) sel.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+$('cats').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  curCat = b.dataset.c || null; LS.set('cat', curCat); renderOrder(); $('grid').scrollTop = 0;
+};
+// Wischen über den Produkten: links = nächste Kategorie, rechts = vorherige
+(() => {
+  let sx = 0, sy = 0, st = 0;
+  $('grid').addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  $('grid').addEventListener('touchend', e => {
+    const t = e.changedTouches[0]; const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 700) return;
+    const list = [null, ...catsInUse()];
+    let i = list.indexOf(curCat); i = (i + (dx < 0 ? 1 : -1) + list.length) % list.length;
+    curCat = list[i]; LS.set('cat', curCat); renderOrder(); $('grid').scrollTop = 0;
+  }, { passive: true });
+})();
+
+function snapshot() { undoStack.push(JSON.stringify(cart)); if (undoStack.length > 50) undoStack.shift(); }
+function addToCart(pid, extras = []) {
+  snapshot();
+  const key = pid + '|' + [...extras].sort().join('|');
+  const l = cart.find(x => x.key === key);
+  if (l) l.qty++; else cart.push({ key, pid, qty: 1, extras });
+  renderOrder();
+}
+$('grid').onclick = e => {
+  const b = e.target.closest('.prod'); if (!b) return;
+  const p = product(b.dataset.p); if (!p) return;
+  if (p.soldOut) { toast(`${p.name} ist ausverkauft`); return; }
+  vibrate();
+  if (p.extras.length) return chooseExtras(p);
+  addToCart(p.id);
+  const nb = $('grid').querySelector(`[data-p="${CSS.escape(p.id)}"]`); if (nb) nb.classList.add('flash');
+};
+function chooseExtras(p) {
+  const sel = new Set();
+  const render = () => {
+    const extra = p.extras.filter(x => sel.has(x.name)).reduce((s, x) => s + x.price, 0);
+    $('modalBox').innerHTML = `<h2>${esc(p.name)}</h2><p>Extras antippen (mehrere möglich)</p>
+      <div class="opts">${p.extras.map(x => `<button data-x="${esc(x.name)}" class="${sel.has(x.name) ? 'sel' : ''}"><span>${esc(x.name)}</span><span>${x.price ? (x.price > 0 ? '+' : '') + euro(x.price) : ''}</span></button>`).join('')}</div>
+      <div class="row"><button id="mxCancel">Abbrechen</button><button class="primary" id="mxOk">Hinzufügen · ${euro(p.price + extra)}</button></div>`;
+    $('modalBox').querySelector('.opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; vibrate(8); sel.has(b.dataset.x) ? sel.delete(b.dataset.x) : sel.add(b.dataset.x); render(); };
+    $('mxCancel').onclick = closeModal;
+    $('mxOk').onclick = () => { closeModal(); addToCart(p.id, [...sel]); };
+  };
+  render(); $('modal').classList.add('on');
+}
+$('undoBtn').onclick = () => { if (!undoStack.length) return; cart = JSON.parse(undoStack.pop()); vibrate(); renderOrder(); if ($('sheet').classList.contains('on')) renderSheet(); };
+$('toTable').onclick = () => goTable();
+$('cartBtn').onclick = () => openSheet();
+$('payBtn').onclick = () => goPay();
+
+// Warenkorb
+function openSheet() { renderSheet(); $('sheet').classList.add('on'); $('sheetBg').classList.add('on'); }
+function closeSheet() { $('sheet').classList.remove('on'); $('sheetBg').classList.remove('on'); }
+function renderSheet() {
+  $('sheetTitle').textContent = `Tisch ${table} · ${euro(cartTotal())}`;
+  $('lines').innerHTML = cart.length ? cart.map((l, i) => {
+    const p = product(l.pid);
+    return `<div class="ln"><div class="txt"><div class="n1">${esc(p ? p.name : '?')}</div>${l.extras.length ? `<div class="ex">${esc(l.extras.join(', '))}</div>` : ''}</div>
+      <button data-i="${i}" data-a="-">−</button><span class="qty">${l.qty}</span><button data-i="${i}" data-a="+">+</button>
+      <span class="sum">${euro(linePrice(l) * l.qty)}</span></div>`;
+  }).join('') : '<div class="empty-cart">Noch nichts in der Bestellung</div>';
+  $('sheetPay').disabled = !cart.length;
+}
+$('lines').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; vibrate(8);
+  snapshot();
+  const l = cart[+b.dataset.i];
+  l.qty += b.dataset.a === '+' ? 1 : -1;
+  if (l.qty <= 0) cart.splice(+b.dataset.i, 1);
+  renderSheet(); renderOrder();
+};
+$('sheetBg').onclick = closeSheet;
+$('sheetClose').onclick = closeSheet;
+$('sheetPay').onclick = () => { closeSheet(); goPay(); };
+$('clearBtn').onclick = () => { if (!cart.length) return; confirmBox('Bestellung leeren?', 'Alle Artikel werden entfernt. Mit ↶ lässt sich das zurücknehmen.', 'Leeren', () => { snapshot(); cart = []; $('note').value = ''; renderSheet(); renderOrder(); }, true); };
+
+// ---------- 4. Kassieren ----------
+function goPay() {
+  if (!cart.length) return;
+  given = '';
+  $('payTitle').textContent = `Tisch ${table} · ${cartCount()} Artikel`;
+  const t = cartTotal();
+  // naheliegende Beträge: auf 5 / 10 aufgerundet, dann gängige Scheine
+  const up = s => Math.ceil((t + 0.001) / s) * s;
+  const cand = [...new Set([up(5), up(10), up(20), 50, 100, 200])].filter(v => v > t).sort((a, b) => a - b).slice(0, 5);
+  $('quick').innerHTML = cand.map(v => `<button data-v="${v}">${v} €</button>`).join('') + '<button class="exact" data-v="exact">Passend bezahlt</button>';
+  renderPay();
+  show('pay');
+}
+function givenNum() { return given === '' ? null : Number(given.replace(',', '.')); }
+function renderPay() {
+  const t = cartTotal(), g = givenNum();
+  $('paySum').textContent = euro(t);
+  $('payGiven').textContent = g == null ? '–' : given.includes(',') ? given + ' €' : euro(g);
+  const box = $('changeBox');
+  box.className = 'change';
+  if (g == null) { $('changeLbl').textContent = 'Rückgeld'; $('changeVal').textContent = 'passend?'; }
+  else if (g + 1e-9 >= t) { box.classList.add('ok'); $('changeLbl').textContent = 'Rückgeld'; $('changeVal').textContent = euro(g - t); }
+  else { box.classList.add('miss'); $('changeLbl').textContent = 'Es fehlen noch'; $('changeVal').textContent = euro(t - g); }
+  $('sendBtn').disabled = g != null && g + 1e-9 < t;
+  $('sendBtn').textContent = g == null ? 'Passend · Senden & drucken' : 'Senden & drucken';
+}
+$('mpad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-d="${d}">${d}</button>`).join('') +
+  '<button class="fn" data-d=",">,</button><button data-d="0">0</button><button class="fn" data-d="del">⌫</button>';
+$('mpad').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; vibrate(8);
+  const d = b.dataset.d;
+  if (d === 'del') given = given.slice(0, -1);
+  else if (d === ',') { if (!given.includes(',')) given = (given || '0') + ','; }
+  else {
+    const [a, c] = given.split(',');
+    if (c != null ? c.length < 2 : (a || '').length < 4) given = (given === '0' ? '' : given) + d;
+  }
+  renderPay();
+};
+$('quick').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; vibrate(8);
+  if (b.dataset.v === 'exact') { given = ''; renderPay(); return sendOrder(); }
+  given = b.dataset.v; renderPay();
+};
+$('payBack').onclick = () => show('order');
+$('sendBtn').onclick = () => sendOrder();
+
+// ---------- Senden (mit Warteschlange bei WLAN-Problemen) ----------
+let sending = false;
+async function sendOrder() {
+  if (sending || !cart.length) return;
+  const t = cartTotal(), g = givenNum();
+  if (g != null && g + 1e-9 < t) return;
+  const payload = {
+    clientId: newId(), waiter, table,
+    lines: cart.map(l => ({ pid: l.pid, qty: l.qty, extras: l.extras })),
+    given: g == null ? t : g, note: $('note').value.trim(),
+    // nur für die Anzeige am Handy, falls offline:
+    _total: t, _ts: Date.now(),
+  };
+  sending = true; $('sendBtn').disabled = true; $('sendBtn').textContent = 'Wird gesendet …';
+  try {
+    const res = await api('/api/orders', { method: 'POST', body: JSON.stringify(payload) });
+    finishOrder(res.order, false);
+  } catch (e) {
+    if (e.server && e.status < 500) {
+      // Station lehnt ab (z. B. ausverkauft) → Bestellung bleibt, Bedienung korrigiert
+      alertBox('Nicht gesendet', e.message + '\n\nBitte Bestellung anpassen und erneut senden.');
+      sending = false; renderPay();
+      loadConfig().then(renderOrder).catch(() => {});
+      return;
+    }
+    // Netz weg → in die Warteschlange, wird automatisch nachgesendet
+    outbox.push(payload); LS.set('outbox', outbox); renderOutbox();
+    finishOrder(null, true, payload);
+    flushSoon(1500);
+  } finally { sending = false; }
+}
+function finishOrder(order, queued, payload) {
+  vibrate(40);
+  lastOrder = order || payload;
+  cart = []; undoStack = []; $('note').value = '';
+  const ch = order ? order.change : (payload.given - payload._total);
+  $('doneIcon').textContent = queued ? '⏳' : '✅';
+  $('doneHead').textContent = queued ? 'Wartet auf WLAN' : `Nr. ${order.nr} gesendet`;
+  $('doneSub').textContent = `Tisch ${table} · ${euro(order ? order.total : payload._total)}` + (queued ? '\nWird automatisch gesendet, sobald die Station erreichbar ist.' : '');
+  $('doneSub').style.whiteSpace = 'pre-line';
+  $('doneChange').style.display = ch > 0.004 ? '' : 'none';
+  $('doneChange').querySelector('.v').textContent = euro(ch);
+  renderPrints(order);
+  show('done');
+  if (order && Object.values(order.prints).some(p => p.state === 'pending')) setTimeout(() => refreshPrints(order.nr), 3000);
+}
+function renderPrints(order) {
+  if (!order) { $('donePrints').innerHTML = ''; return; }
+  const ps = Object.values(order.prints);
+  const word = { ok: '✓ gedruckt', error: '✗ Fehler – Station prüft', pending: '… druckt' };
+  $('donePrints').innerHTML = ps.length ? ps.map(p => `<div><span>${esc(p.label)}</span><span class="st-${p.state}">${word[p.state] || p.state}</span></div>`).join('')
+    : '<div><span>Kein Drucker eingerichtet</span><span class="st-error">!</span></div>';
+}
+async function refreshPrints(nr) {
+  if (!$('done').classList.contains('on')) return;
+  try {
+    const s = await api('/api/waiter?name=' + encodeURIComponent(waiter));
+    const o = s.orders.find(x => x.nr === nr);
+    if (o && lastOrder && lastOrder.nr === nr) {
+      lastOrder.prints = Object.fromEntries(o.prints.map((p, i) => [i, p]));
+      renderPrints(lastOrder);
+      if (o.prints.some(p => p.state === 'pending')) setTimeout(() => refreshPrints(nr), 3000);
+    }
+  } catch {}
+}
+$('nextBtn').onclick = () => { table = null; goTable(); };
+$('sameBtn').onclick = () => goOrder();
+
+let flushTimer = null;
+function flushSoon(ms = 4000) { clearTimeout(flushTimer); flushTimer = setTimeout(flushOutbox, ms); }
+async function flushOutbox() {
+  if (!outbox.length) return;
+  const item = outbox[0];
+  try {
+    const { _total, _ts, ...body } = item;
+    await api('/api/orders', { method: 'POST', body: JSON.stringify(body) });
+    outbox.shift(); LS.set('outbox', outbox); renderOutbox();
+    toast(`Bestellung Tisch ${item.table} nachgesendet ✓`);
+    if ($('done').classList.contains('on') && lastOrder === item) { $('doneIcon').textContent = '✅'; $('doneHead').textContent = 'Nachgesendet'; }
+    flushSoon(300);
+  } catch (e) {
+    if (e.server && e.status < 500) {
+      outbox.shift(); LS.set('outbox', outbox); renderOutbox();
+      alertBox('Bestellung abgelehnt', `Tisch ${item.table}: ${e.message}\nBitte neu bestellen und das Geld ggf. zurückgeben.`);
+    }
+    flushSoon(4000);
+  }
+}
+function renderOutbox() {
+  const c = $('outboxChip');
+  c.classList.toggle('on', outbox.length > 0);
+  c.querySelector('span').textContent = outbox.length + ' wartet';
+}
+$('outboxChip').onclick = () => { toast('Wird gesendet …'); flushSoon(0); };
+
+// ---------- 6. Meine Abrechnung ----------
+async function openMine() {
+  show('mine');
+  $('mineTotal').textContent = '…'; $('mineList').innerHTML = '';
+  try {
+    const s = await api('/api/waiter?name=' + encodeURIComponent(waiter));
+    $('mineCount').textContent = `${waiter} · ${s.count} Bestellungen`;
+    $('mineTotal').textContent = euro(s.total);
+    $('mineList').innerHTML = s.orders.map(o => `<div class="${o.status === 'storno' ? 'storno' : ''}"><b>Nr. ${o.nr}</b><span class="s">Tisch ${o.table} · ${new Date(o.ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}${o.status === 'storno' ? ' · storniert' : ''}</span><span>${euro(o.total)}</span></div>`).join('') || '<p class="muted">Noch keine Bestellungen.</p>';
+    if (outbox.length) $('mineList').insertAdjacentHTML('afterbegin', `<p style="color:var(--accent)">⏳ ${outbox.length} Bestellung(en) noch nicht an der Station – fehlen in dieser Summe.</p>`);
+  } catch { $('mineTotal').textContent = '–'; $('mineCount').textContent = 'Station nicht erreichbar'; }
+}
+$('mineBack').onclick = () => goTable(true);
+$('mineReload').onclick = openMine;
+
+// ---------- Dialoge ----------
+function closeModal() { $('modal').classList.remove('on'); }
+function confirmBox(title, text, okLabel, onOk, danger) {
+  $('modalBox').innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row"><button id="cbNo">Abbrechen</button><button id="cbYes" class="${danger ? 'danger' : 'primary'}">${esc(okLabel)}</button></div>`;
+  $('cbNo').onclick = closeModal; $('cbYes').onclick = () => { closeModal(); onOk(); };
+  $('modal').classList.add('on');
+}
+function alertBox(title, text) {
+  $('modalBox').innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row"><button class="primary" id="abOk">OK</button></div>`;
+  $('abOk').onclick = closeModal; $('modal').classList.add('on');
+}
+
+// ---------- Start ----------
+(async () => {
+  try { await loadConfig(); }
+  catch { $('loginErr').textContent = 'Station nicht erreichbar. Mit dem Fest-WLAN verbunden?'; show('login'); setTimeout(() => location.reload(), 5000); return; }
+  renderOutbox();
+  if (waiter && cfg.waiters.includes(waiter)) goTable(); else { renderLogin(); show('login'); }
+  flushSoon(1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) flushSoon(200); });
+})();
+</script>
+</body>
+</html>
